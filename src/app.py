@@ -9080,7 +9080,7 @@ def render_comprehensive_research_page() -> None:
 
     _show_comprehensive_research_brief(brief, focus['dimensions'])  # type: ignore[arg-type]
     st.markdown("### AI 辅助聚焦")
-    st.caption("可选：模型依据已有观察给出研究推断和待核验问题；具体数字由程序计算。")
+    st.caption("可选：点击后会将问题与本次观察发送至 OpenAI；请勿输入个人敏感信息。模型输出为待核验推断，具体数字由程序计算。")
     if st.button("用 AI 选择相关证据", key=f"diagnosis_llm_{company['code']}"):
         from src.diagnosis_llm import select_evidence_with_llm
         source_findings = [f"{f['category']}｜{f['statement']}｜依据：{f['basis']}" for f in brief['findings']]
