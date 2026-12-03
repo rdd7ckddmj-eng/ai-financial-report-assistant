@@ -6,6 +6,7 @@ import json
 from collections.abc import Mapping
 from hashlib import sha256
 from html import escape
+from urllib.parse import urlsplit
 
 from src.china_stock import is_allowed_disclosure_url
 from src.comprehensive_research import ComprehensiveResearchBrief
@@ -35,6 +36,12 @@ def _safe_source_url(value: object) -> str | None:
     """Keep only official disclosure links in portable report artifacts."""
     url = str(value or "").strip()
     return url if url and is_allowed_disclosure_url(url) else None
+
+
+def _safe_public_financial_url(value: object) -> str | None:
+    url = str(value or "").strip()
+    parsed = urlsplit(url)
+    return url if parsed.scheme == "https" and parsed.netloc == "emweb.securities.eastmoney.com" else None
 
 
 def _safe_radar_context(
@@ -499,7 +506,11 @@ def build_comprehensive_research_report_html(
         rows = []
         for item in balance.get(key, []):
             if isinstance(item, dict):
-                rows.append(f"<li>{_text(item.get('text', ''))}；页码 {_text(item.get('page') or '待核验')}；{_source_link(_safe_source_url(item.get('source_url')))}</li>")
+                candidate = _safe_public_financial_url(item.get('candidate_source_url'))
+                previous = _safe_source_url(item.get('previous_source_url'))
+                extra = (f'；<a href="{_text(candidate)}">公开候选来源</a>（更新日期 {_text(item.get("candidate_updated_date") or "待核验")}）' if candidate else "")
+                extra += (f'；<a href="{_text(previous)}">比较期年报</a> 第 {_text(item.get("previous_page") or "待核验")} 页' if previous else "")
+                rows.append(f"<li>{_text(item.get('text', ''))}；页码 {_text(item.get('page') or '待核验')}；{_source_link(_safe_source_url(item.get('source_url')))}{extra}</li>")
             else:
                 rows.append(f"<li>{_text(item)}</li>")
         balance_html += f"<h3>{_text(label)}</h3><ul>{''.join(rows) or '<li>未形成此类观察，不代表不存在。</li>'}</ul>"

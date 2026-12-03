@@ -8640,7 +8640,7 @@ def _run_comprehensive_research(
             financial_snapshot = stored_snapshot
 
     public_history = _matching_public_financial_history(company)
-    if financial_history is None and financial_snapshot is None and public_history is None:
+    if public_history is None and (financial_history is not None or financial_snapshot is None):
         try:
             public_history = load_public_financial_history(company["code"], company["name"], _utc_today().isoformat())
             _remember_public_financial_history(public_history)
@@ -8738,6 +8738,12 @@ def _show_comprehensive_research_brief(
                     st.caption(f"年报页码：{item.get('page') or '待核验'}")
                     if item.get("source_url"):
                         st.link_button("查看对应年报", item["source_url"], key=f"balance_{key}_{item['text']}")
+                    if item.get("previous_source_url"):
+                        st.link_button("查看比较期年报", item["previous_source_url"], key=f"balance_prev_{key}_{item['text']}")
+                        st.caption(f"比较期年报页码：{item.get('previous_page') or '待核验'}")
+                    if item.get("candidate_source_url") and str(item["candidate_source_url"]).startswith("https://emweb.securities.eastmoney.com/"):
+                        st.link_button("查看公开财务候选来源", item["candidate_source_url"], key=f"balance_public_{key}_{item['text']}")
+                        st.caption(f"公开源版本日期：{item.get('candidate_updated_date') or '待核验'}")
                 else:
                     st.write(item)
     if brief.get("public_financial_history") is not None:
@@ -9074,14 +9080,21 @@ def render_comprehensive_research_page() -> None:
 
     _show_comprehensive_research_brief(brief, focus['dimensions'])  # type: ignore[arg-type]
     st.markdown("### AI 辅助聚焦")
-    st.caption("可选：模型从已有观察中挑选相关内容，不计算数据或生成新的财务事实。")
+    st.caption("可选：模型依据已有观察给出研究推断和待核验问题；具体数字由程序计算。")
     if st.button("用 AI 选择相关证据", key=f"diagnosis_llm_{company['code']}"):
         from src.diagnosis_llm import select_evidence_with_llm
         source_findings = [f"{f['category']}｜{f['statement']}｜依据：{f['basis']}" for f in brief['findings']]
         llm_result = select_evidence_with_llm(question or "总结值得继续核验的证据", source_findings)
         st.info(llm_result['message'])
-        for item in llm_result['items']:
+        if llm_result['status'] == 'completed':
+            st.write("AI 分析推断（需人工核验）：" + llm_result['interpretation'])
+            st.write("建议核验的问题：" + llm_result['question'])
+            st.caption("关联证据：")
+        for index, item in zip(llm_result.get('ids', []), llm_result['items'], strict=True):
             st.write(item)
+            url = brief['findings'][index].get('source_url')
+            if url:
+                st.link_button("查看引用原文", url, key=f"llm_source_{company['code']}_{index}")
     elapsed_seconds = st.session_state.get(COMPREHENSIVE_ELAPSED_KEY)
     if isinstance(elapsed_seconds, (int, float)):
         st.caption(

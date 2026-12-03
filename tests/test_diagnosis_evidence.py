@@ -5,8 +5,9 @@ from types import SimpleNamespace
 
 
 def test_opposite_growth_is_presented_with_source_and_not_as_data_conflict():
-    history = {"points": [{"period_year": 2025, "revenue_growth": .1,
-                           "net_profit_growth": -.2, "summary_page": 8,
+    history = {"points": [{"period_year": 2024, "revenue": 100, "net_profit": 100},
+                          {"period_year": 2025, "revenue": 110,
+                           "net_profit": 80, "summary_page": 8,
                            "source_url": "https://static.cninfo.com.cn/finalpage/2026-04-01/1234567890.PDF"}]}
     result = classify_evidence(history, [])
     assert "10.0%" in result["positive"][0]["text"]
@@ -23,6 +24,22 @@ def test_missing_and_nonfinite_data_never_become_positive():
     assert any("估值" in item for item in result["unknown"])
 
 
+def test_nonconsecutive_or_negative_base_cannot_be_described_as_yoy():
+    result = classify_evidence({"points": [{"period_year": 2022, "revenue": 10, "net_profit": -2},
+                                            {"period_year": 2025, "revenue": 20, "net_profit": 2}]}, [])
+    assert not result["positive"] and not result["negative"]
+
+
+def test_same_year_source_discrepancy_is_flagged_as_candidate():
+    history = {"points": [{"period_year": 2025, "revenue": 1000, "net_profit": 500, "summary_page": 5}]}
+    public = {"points": [{"period_year": 2025, "revenue": 1100, "net_profit": 500, "updated_date": "2026-04-01"}],
+              "source_url": "https://emweb.securities.eastmoney.com/"}
+    result = classify_evidence(history, [], public_history=public)
+    assert len(result["conflicting"]) == 1
+    assert "不能直接认定" in result["conflicting"][0]["text"]
+    assert result["conflicting"][0]["candidate_updated_date"] == "2026-04-01"
+
+
 def test_question_focus_and_unrecognised_fallback():
     assert select_diagnosis_focus("现金流如何", "银行")["dimensions"] == ["财务与经营"]
     assert "监管" in select_diagnosis_focus("现金流如何", "银行")["industry_note"]
@@ -30,10 +47,17 @@ def test_question_focus_and_unrecognised_fallback():
 
 
 def test_model_can_only_select_existing_evidence():
-    client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(output_text='{"ids":[1]}')))
+    client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(output_text='{"ids":[1],"interpretation":"该观察仍需结合其他资料核验。","question":"相关变化的原因是什么？"}')))
     result = select_evidence_with_llm("风险", ["事实一", "事实二"], client=client)
     assert result['items'] == ["事实二"]
+    assert result['interpretation'] == "该观察仍需结合其他资料核验。"
     client.responses.create = lambda **kwargs: SimpleNamespace(output_text='{"ids":[99]}')
+    assert select_evidence_with_llm("风险", ["事实一"], client=client)['status'] == 'failed'
+    client.responses.create = lambda **kwargs: SimpleNamespace(output_text='{"ids":[0],"interpretation":"建议买入","question":"为何？"}')
+    assert select_evidence_with_llm("风险", ["事实一"], client=client)['status'] == 'failed'
+    client.responses.create = lambda **kwargs: SimpleNamespace(output_text='{"ids":[0],"interpretation":"收入增长99%","question":"为何？"}')
+    assert select_evidence_with_llm("风险", ["事实一"], client=client)['status'] == 'failed'
+    client.responses.create = lambda **kwargs: SimpleNamespace(output_text='{"ids":[0,0],"interpretation":"需要核验。","question":"原因是什么？"}')
     assert select_evidence_with_llm("风险", ["事实一"], client=client)['status'] == 'failed'
     client.responses.create = lambda **kwargs: (_ for _ in ()).throw(TimeoutError())
     assert select_evidence_with_llm("风险", ["事实一"], client=client)['status'] == 'failed'

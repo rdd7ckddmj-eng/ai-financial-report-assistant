@@ -566,12 +566,21 @@ def _financial_finding(
     points = financial_history["points"] if financial_history else []
     if points:
         latest = points[-1]
+        previous = points[-2] if len(points) > 1 else None
+        def comparable_growth(key: str) -> float | None:
+            if not previous or latest["period_year"] != previous["period_year"] + 1:
+                return None
+            current, base = latest.get(key), previous.get(key)
+            if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in (current, base)) or base <= 0:
+                return None
+            value = current / base - 1
+            return value if math.isfinite(value) else None
         return {
             "category": "财务质量",
             "headline": f"{latest['period_year']} 年已核验财务快照",
             "statement": (
-                f"营业收入同比 {_format_percent(latest['revenue_growth'])}；"
-                f"归母净利润同比 {_format_percent(latest['net_profit_growth'])}；"
+                f"营业收入同比 {_format_percent(comparable_growth('revenue'))}；"
+                f"归母净利润同比 {_format_percent(comparable_growth('net_profit'))}；"
                 f"净利率 {_format_percent(latest['net_margin'])}；"
                 f"经营现金流/净利润 {latest['cash_conversion']:.2f} 倍；"
                 f"资产负债率 {_format_percent(latest['liabilities_to_assets'])}。"
@@ -948,5 +957,5 @@ def build_comprehensive_research_brief(
         "trace": _build_trace(lanes),
         "limitations": limitations,
         "public_financial_history": public_history,
-        "evidence_balance": classify_evidence(financial_history if financial_history and all(p.get("company_code") == company["code"] for p in financial_history.get("points", [])) else None, lanes, str(industry_profile.get("disclosed_industry", "")) if industry_profile else ""),
+        "evidence_balance": classify_evidence(financial_history if financial_history and all(p.get("company_code") == company["code"] for p in financial_history.get("points", [])) else None, lanes, str(industry_profile.get("disclosed_industry", "")) if industry_profile else "", public_history),
     }
