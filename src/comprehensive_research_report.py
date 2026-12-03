@@ -120,6 +120,7 @@ def build_comprehensive_research_audit_payload(
     company = brief["company"]
     canonical_code = str(company["canonical_code"])
     payload_core: dict[str, object] = {
+        "evidence_balance": brief.get("evidence_balance", {}),
         "company": {
             "code": str(company["code"]),
             "name": str(company["name"]),
@@ -492,6 +493,16 @@ def build_comprehensive_research_report_html(
         canonical_code=company["canonical_code"],
     )
     conclusion_html = _conclusion_html(brief)
+    balance = brief.get("evidence_balance", {})
+    balance_html = ""
+    for key, label in (("positive", "正面观察"), ("negative", "负面观察"), ("conflicting", "方向分化"), ("unknown", "未知与限制")):
+        rows = []
+        for item in balance.get(key, []):
+            if isinstance(item, dict):
+                rows.append(f"<li>{_text(item.get('text', ''))}；页码 {_text(item.get('page') or '待核验')}；{_source_link(_safe_source_url(item.get('source_url')))}</li>")
+            else:
+                rows.append(f"<li>{_text(item)}</li>")
+        balance_html += f"<h3>{_text(label)}</h3><ul>{''.join(rows) or '<li>未形成此类观察，不代表不存在。</li>'}</ul>"
 
     return """<!doctype html>
 <html lang="zh-CN">
@@ -607,6 +618,10 @@ def build_comprehensive_research_report_html(
 
     {radar_context_html}
 
+    <h2>正反证据与未知</h2>
+    <p>正负仅指指标变化方向；指标分化不代表数据来源互相矛盾。</p>
+    {balance_html}
+
     <h2>证据覆盖</h2>
     <section class="lanes">{lane_items}</section>
 
@@ -645,6 +660,7 @@ def build_comprehensive_research_report_html(
         verified_count=brief["verified_lane_count"],
         finding_count=len(brief["findings"]),
         conclusion_html=conclusion_html,
+        balance_html=balance_html,
         radar_context_html=radar_context_html,
         lane_items=lane_items,
         finding_items=finding_items,

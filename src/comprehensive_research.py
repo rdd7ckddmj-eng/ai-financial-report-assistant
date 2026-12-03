@@ -20,6 +20,7 @@ from src.china_stock import (
     is_allowed_disclosure_url,
 )
 from src.company_industry import CompanyIndustryProfile
+from src.diagnosis_evidence import classify_evidence
 from src.financial_history import FinancialHistoryResult
 from src.public_financial_history import SOURCE_NAME, validate_public_financial_history
 from src.research_conclusion import (
@@ -91,6 +92,7 @@ class ComprehensiveResearchBrief(TypedDict):
     trace: list[ResearchTraceStep]
     limitations: list[str]
     public_financial_history: dict | None
+    evidence_balance: dict
 
 
 def _as_iso_date(value: object) -> str | None:
@@ -946,4 +948,5 @@ def build_comprehensive_research_brief(
         "trace": _build_trace(lanes),
         "limitations": limitations,
         "public_financial_history": public_history,
+        "evidence_balance": classify_evidence(financial_history if financial_history and all(p.get("company_code") == company["code"] for p in financial_history.get("points", [])) else None, lanes, str(industry_profile.get("disclosed_industry", "")) if industry_profile else ""),
     }

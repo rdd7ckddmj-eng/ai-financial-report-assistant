@@ -3,9 +3,8 @@ services:
     name: fangzheng-ai-financial-assistant
     runtime: python
     plan: free
-    # Keep deployment deterministic: the full UI-test suite is executed locally/CI,
-    # while Render only installs the runtime dependencies before starting Streamlit.
-    buildCommand: pip install -r requirements.txt
+    # Run the focused evidence and export checks on every deployment.
+    buildCommand: pip install -r requirements.txt && python -m pytest -q tests/test_diagnosis_evidence.py tests/test_comprehensive_research.py tests/test_comprehensive_research_report.py
     startCommand: >-
       streamlit run src/app.py
       --server.address 0.0.0.0

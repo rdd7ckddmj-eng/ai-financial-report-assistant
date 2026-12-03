@@ -8715,6 +8715,7 @@ def _show_research_conclusion_card(
 
 def _show_comprehensive_research_brief(
     brief: ComprehensiveResearchBrief,
+    focus_dimensions: list[str] | None = None,
 ) -> None:
     """Display one evidence-first research run and its audit trail."""
     status_labels = {
@@ -8723,6 +8724,22 @@ def _show_comprehensive_research_brief(
         "unavailable": "暂不可用",
     }
     _show_research_conclusion_card(brief)
+    st.markdown("### 正反证据与未知")
+    st.caption("正负只表示选定财务指标的同比方向，不代表公司整体好坏；分化不自动等于数据错误。")
+    balance = brief.get("evidence_balance", {})
+    for key, label in (("positive", "正面观察"), ("negative", "负面观察"), ("conflicting", "方向分化或待核对"), ("unknown", "未知与限制")):
+        with st.expander(label, expanded=True):
+            items = balance.get(key, [])
+            if not items:
+                st.caption("本次没有形成此类观察；不代表此类证据不存在。")
+            for item in items:
+                if isinstance(item, dict):
+                    st.write(item["text"])
+                    st.caption(f"年报页码：{item.get('page') or '待核验'}")
+                    if item.get("source_url"):
+                        st.link_button("查看对应年报", item["source_url"], key=f"balance_{key}_{item['text']}")
+                else:
+                    st.write(item)
     if brief.get("public_financial_history") is not None:
         history = validate_public_financial_history(brief["public_financial_history"])
         with st.expander("本次多年公开财务数据与来源（待核验）"):
@@ -8788,7 +8805,12 @@ def _show_comprehensive_research_brief(
         st.warning(
             "当前证据不足，系统没有使用旧样例或 AI 猜测生成观察。"
         )
-    for index, finding in enumerate(brief["findings"], start=1):
+    category_group = {"财务质量": "财务与经营", "财务快照": "财务与经营",
+                      "公开财务候选": "财务与经营", "市场表现": "行情与交易",
+                      "交易活跃度": "行情与交易", "行业位置": "行业与同行",
+                      "官方披露": "公告与风险", "年度报告": "财务与经营"}
+    findings = sorted(brief["findings"], key=lambda item: 0 if category_group.get(item["category"]) in (focus_dimensions or []) else 1)
+    for index, finding in enumerate(findings, start=1):
         with st.container(border=True):
             heading_column, status_column = st.columns([4, 1])
             heading_column.markdown(
@@ -8859,6 +8881,10 @@ def _show_comprehensive_research_brief(
             ):
                 _switch_page(action["page"])
             st.caption(action["reason"])
+
+    if st.button("进入同行财务比较", key=f"diagnosis_peer_{company['code']}"):
+        _switch_page("comparison")
+    st.caption("同行范围需在比较页核验行业和报表口径；不能由同行标签推断竞争地位。")
 
     with st.expander("查看 Agent 执行轨迹与失败隔离", expanded=False):
         for step in brief["trace"]:
@@ -8982,6 +9008,22 @@ def render_comprehensive_research_page() -> None:
 
     _show_company_banner(company)
     _show_radar_research_context(company)
+    from src.diagnosis_focus import select_diagnosis_focus
+
+    question = st.text_input(
+        "你想重点了解什么？", placeholder="例如：利润增长是否有现金流支撑？",
+        max_chars=200, key=f"diagnosis_question_{company['canonical_code']}",
+    )
+    try:
+        profile = next((p for p in load_company_industry_catalog()
+                        if p['company_code'] == company['code']), None)
+    except ValueError:
+        profile = None
+    focus = select_diagnosis_focus(question, str(profile.get('disclosed_industry', '')) if profile else '')
+    st.caption("本次重点：" + "、".join(focus['dimensions']))
+    st.caption(focus['industry_note'])
+    if not focus['question_recognised']:
+        st.info("暂未识别问题对应的维度，先展示全部证据；可尝试使用现金流、估值或风险等关键词。")
     st.info(
         "这次运行按需读取公开数据，不会提前下载全市场资料；"
         "某个来源失败时，其他证据链仍会继续，并明确标记缺口。"
@@ -9030,7 +9072,16 @@ def render_comprehensive_research_page() -> None:
         show_product_footer()
         return
 
-    _show_comprehensive_research_brief(brief)  # type: ignore[arg-type]
+    _show_comprehensive_research_brief(brief, focus['dimensions'])  # type: ignore[arg-type]
+    st.markdown("### AI 辅助聚焦")
+    st.caption("可选：模型从已有观察中挑选相关内容，不计算数据或生成新的财务事实。")
+    if st.button("用 AI 选择相关证据", key=f"diagnosis_llm_{company['code']}"):
+        from src.diagnosis_llm import select_evidence_with_llm
+        source_findings = [f"{f['category']}｜{f['statement']}｜依据：{f['basis']}" for f in brief['findings']]
+        llm_result = select_evidence_with_llm(question or "总结值得继续核验的证据", source_findings)
+        st.info(llm_result['message'])
+        for item in llm_result['items']:
+            st.write(item)
     elapsed_seconds = st.session_state.get(COMPREHENSIVE_ELAPSED_KEY)
     if isinstance(elapsed_seconds, (int, float)):
         st.caption(
