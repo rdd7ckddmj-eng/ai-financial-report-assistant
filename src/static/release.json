@@ -1,5 +1,6 @@
 {
   "release_id": "20260925-coverage-17.1",
+  "diagnosis_revision": "20261203-evidence-193f16e",
   "source_digest_sha256": "ba35ea1739dde3bef811582b383c8b86b5a783a9c75072ff834186bc9d61e87a",
   "prior_commit": "523a5df968f428e4d16f540d9e29921ad4cbfbfe",
   "verified_python_tests": 4019,
