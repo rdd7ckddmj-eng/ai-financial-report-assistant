@@ -5,6 +5,10 @@ FANGZHENG AI Financial Research Lab，不另建模拟页面；在线入口为：
 
 <https://fangzhengai.wang>
 
+源码仓库（含可运行代码、测试与本说明）：
+
+<https://github.com/rdd7ckddmj-eng/ai-financial-report-assistant>
+
 进入“研究案件”，选择公司后打开“个股多维诊断 Agent”，即可运行主链路。
 
 ## 产品目标
