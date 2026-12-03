@@ -289,9 +289,11 @@ and explains why the optional LLM step did not run.
 
 ## Public deployment
 
-The project includes a Render Blueprint in `render.yaml`. It runs the existing
-Streamlit application as a Python web service, exposes Streamlit's health
-endpoint, and can be connected to a custom domain with managed HTTPS.
+The project includes a Render Blueprint in `render.yaml`. It installs runtime
+dependencies and runs the existing Streamlit application as a Python web
+service, exposes Streamlit's health endpoint, and can be connected to a custom
+domain with managed HTTPS. Run the full test suite locally or in CI; deployment
+does not treat unrelated UI-test instability as a production build failure.
 
 The optional `OPENAI_API_KEY` must be added through the hosting provider's
 secret environment settings. It must never be committed to the repository.
