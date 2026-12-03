@@ -5,7 +5,7 @@
 - 核心目标：从贵州茅台（600519）开始，以已核验年报、公开财务候选、行情及公告组织研究；不输出买卖建议。
 - 日期：2026-12-03；在项目 Python 环境中运行测试，并在本机发起公开数据请求。此记录不是线上全链路验收。
 - 命令：`pytest -q tests/test_diagnosis_evidence.py tests/test_comprehensive_research.py tests/test_comprehensive_research_report.py tests/test_smoke.py`。
-- 结果：106 项通过。包含已有综合研究和导出测试、真实已核验历史数据的 Streamlit 测试页面、缺失与非连续年度、来源差异候选、模型返回无效引用/交易建议/额外数字/超时回退等场景。
+- 结果：107 项通过。包含已有综合研究和导出测试、真实已核验历史数据的 Streamlit 测试页面、输入问题及无密钥回退、缺失与非连续年度、来源差异候选、模型返回无效引用/交易建议/额外数字/超时回退等场景。
 
 ## 实际案例和外部依赖
 

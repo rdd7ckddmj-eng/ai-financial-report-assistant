@@ -79,3 +79,31 @@ _show_comprehensive_research_brief(brief, ["财务与经营"])
     assert not app.exception
     assert any("正反证据与未知" in item.value for item in app.markdown)
     assert len(app.download_button) == 2
+
+
+def test_question_flow_exposes_evidence_and_exports(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    script = '''
+import streamlit as st
+from datetime import date
+from src import app
+from src.china_stock import build_company_identity
+from src.financial_history import load_verified_financial_history, select_financial_history_as_of
+from src.comprehensive_research import build_comprehensive_research_brief
+company = build_company_identity("600519", "贵州茅台")
+st.session_state["selected_company"] = company
+st.session_state[app.COMPREHENSIVE_BRIEF_KEY] = build_comprehensive_research_brief(company, financial_history=select_financial_history_as_of(load_verified_financial_history("600519"), date(2026, 12, 3)), generated_on=date(2026, 12, 3))
+app.render_comprehensive_research_page()
+'''
+    app = AppTest.from_string(script, default_timeout=30).run()
+    assert not app.exception
+    field = next(item for item in app.text_input if item.label == "你想重点了解什么？")
+    field.set_value("利润和现金流变化如何").run()
+    assert not app.exception
+    assert any("财务与经营" in item.value for item in app.caption)
+    assert len(app.download_button) == 2
+    ai_button = next(item for item in app.button if item.label == "用 AI 选择相关证据")
+    ai_button.click().run()
+    assert not app.exception
+    assert any("未配置模型" in item.value for item in app.info)
