@@ -160,6 +160,24 @@ def _financial_snapshot(
     }
 
 
+def _industry_profile():
+    return {
+        "company_code": "600519",
+        "company_name": "贵州茅台",
+        "exchange": "SH",
+        "classification_basis": "年报披露行业",
+        "disclosed_industry": "白酒制造",
+        "peer_group_code": "baijiu",
+        "peer_group_name": "白酒研究同行组",
+        "source_title": "贵州茅台2025年年度报告",
+        "source_url": "https://static.cninfo.com.cn/finalpage/2026-04-01/1234567890.PDF",
+        "source_page": 12,
+        "reviewed_on": date(2026, 8, 1),
+        "evidence_grade": "A",
+        "notes": "测试",
+    }
+
+
 def test_complete_brief_combines_five_independent_evidence_lanes() -> None:
     company = build_company_identity("600519", "贵州茅台")
     annual_url = (
@@ -188,6 +206,7 @@ def test_complete_brief_combines_five_independent_evidence_lanes() -> None:
             "url": annual_url,
         },
         financial_history=_financial_history(),
+        industry_profile=_industry_profile(),
         generated_on=date(2026, 8, 1),
     )
 
@@ -206,6 +225,12 @@ def test_complete_brief_combines_five_independent_evidence_lanes() -> None:
         finding["headline"] == "涨停候选、明显放量、普通换手率历史高位"
         for finding in brief["findings"]
     )
+    industry = next(
+        finding for finding in brief["findings"]
+        if finding["category"] == "行业位置"
+    )
+    assert industry["headline"] == "白酒制造"
+    assert industry["source_url"].startswith("https://static.cninfo.com.cn/")
     assert brief["actions"][0]["page"] == "anomaly"
     assert len(brief["trace"]) == 6
 

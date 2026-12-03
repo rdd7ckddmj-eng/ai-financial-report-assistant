@@ -2883,9 +2883,9 @@ render_comprehensive_research_page()
     assert not app_test.exception
     page_markup = "\n".join(item.value for item in app_test.markdown)
     assert "COMPREHENSIVE AGENT" in page_markup
-    assert "一键综合研究 Agent" in page_markup
+    assert "个股多维诊断 Agent" in page_markup
     assert any(
-        button.label == "运行一键综合研究 Agent"
+        button.label == "运行个股多维诊断 Agent"
         for button in app_test.button
     )
 

@@ -19,6 +19,7 @@ from src.china_stock import (
     MarketMetrics,
     is_allowed_disclosure_url,
 )
+from src.company_industry import CompanyIndustryProfile
 from src.financial_history import FinancialHistoryResult
 from src.public_financial_history import SOURCE_NAME, validate_public_financial_history
 from src.research_conclusion import (
@@ -631,6 +632,29 @@ def _financial_finding(
     }
 
 
+def _industry_finding(
+    industry_profile: CompanyIndustryProfile | None,
+) -> ResearchFinding | None:
+    """Show a page-linked industry label only when it was audited already."""
+    if industry_profile is None:
+        return None
+    return {
+        "category": "行业位置",
+        "headline": str(industry_profile["disclosed_industry"]),
+        "statement": (
+            f"年报披露行业：{industry_profile['disclosed_industry']}；"
+            f"研究同行组：{industry_profile['peer_group_name']}。"
+        ),
+        "basis": (
+            f"{industry_profile['source_title']} 第"
+            f"{industry_profile['source_page']}页；"
+            f"证据等级 {industry_profile['evidence_grade']}。"
+        ),
+        "status": "verified",
+        "source_url": _safe_official_url(industry_profile["source_url"]),
+    }
+
+
 def _build_actions(
     lanes: list[EvidenceLane],
     activity: MarketActivityEvidence | None,
@@ -788,6 +812,7 @@ def build_comprehensive_research_brief(
     financial_history: FinancialHistoryResult | None = None,
     financial_snapshot: Mapping[str, object] | None = None,
     public_financial_history: Mapping[str, object] | None = None,
+    industry_profile: CompanyIndustryProfile | None = None,
     generated_on: date | None = None,
     data_errors: Sequence[str] = (),
 ) -> ComprehensiveResearchBrief:
@@ -864,6 +889,9 @@ def build_comprehensive_research_brief(
             "basis": SOURCE_NAME + "；合并报表候选；净利润为归母口径；非逐页核验。",
             "status": "partial", "source_url": None,
         })
+    industry_finding = _industry_finding(industry_profile)
+    if industry_finding is not None:
+        findings.append(industry_finding)
 
     limitations = [
         "证据覆盖率衡量本次取得的数据范围，不代表公司质量或结论正确概率。",
@@ -878,6 +906,10 @@ def build_comprehensive_research_brief(
         limitations.extend([public_history["limitation"], *public_history["issues"]])
     if turnover_source:
         limitations.append(f"普通换手率来源：{turnover_source}；不等同于有效换手率。")
+    if industry_profile is None:
+        limitations.append(
+            "该公司尚未进入逐页核验的行业目录；系统不推测行业位置或同行组。"
+        )
     if lanes[-1]["source"] == "最新完整年度报告自动提取候选":
         limitations.append(
             "单期财务快照由程序从最新完整年报自动提取，未经人工复核；"

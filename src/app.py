@@ -119,7 +119,10 @@ from src.china_stock import (
     scan_market_activity_events,
     select_latest_annual_report,
 )
-from src.company_industry import audit_company_industry_catalog
+from src.company_industry import (
+    audit_company_industry_catalog,
+    load_company_industry_catalog,
+)
 from src.comprehensive_research import (
     ComprehensiveResearchBrief,
     build_comprehensive_research_brief,
@@ -8610,6 +8613,19 @@ def _run_comprehensive_research(
         except ValueError as error:
             data_errors.append(f"财务历史证据链：{error}")
 
+    industry_profile = None
+    try:
+        industry_profile = next(
+            (
+                profile
+                for profile in load_company_industry_catalog()
+                if profile["company_code"] == company["code"]
+            ),
+            None,
+        )
+    except ValueError as error:
+        data_errors.append(f"行业证据链：{error}")
+
     # Reuse only a compact same-company result already created by the user.
     # The comprehensive run must not download and parse another large PDF.
     financial_snapshot: Mapping[str, object] | None = None
@@ -8643,6 +8659,7 @@ def _run_comprehensive_research(
         financial_history=financial_history,
         financial_snapshot=financial_snapshot,
         public_financial_history=public_history,
+        industry_profile=industry_profile,
         generated_on=end_date,
         data_errors=data_errors,
     )
@@ -8943,11 +8960,11 @@ def render_comprehensive_research_page() -> None:
     apply_product_theme()
     _sync_research_case_store()
     show_compact_page_header(
-        "旗舰 / 一键综合研究 · COMPREHENSIVE AGENT",
-        "一键综合研究 Agent",
-        "输入一家中国上市公司，自动串联行情、交易活跃度、官方公告、"
-        "年度报告与财务证据，生成可下载、可追溯的研究简报。多年已核验"
-        "数据优先；普通公司可复用当前会话的单期财务快照。",
+        "旗舰 / 个股多维诊断与证据验证 · COMPREHENSIVE AGENT",
+        "个股多维诊断 Agent",
+        "输入一家中国上市公司，自动串联经营与财务证据、行情与交易特征、"
+        "官方公告和年度报告，生成可下载、可追溯的研究简报。系统明确区分"
+        "已核验事实、待继续核验的问题和当前无法取得的信息。",
     )
     company = _selected_company()
     if company is None:
@@ -8979,7 +8996,7 @@ def render_comprehensive_research_page() -> None:
         (
             "重新运行并刷新公开数据"
             if has_matching_brief
-            else "运行一键综合研究 Agent"
+            else "运行个股多维诊断 Agent"
         ),
         type="primary",
         width="stretch",
@@ -21154,7 +21171,7 @@ def main() -> None:
     )
     comprehensive_page = st.Page(
         render_comprehensive_research_page,
-        title="一键综合研究 Agent",
+        title="个股多维诊断 Agent",
         icon="🧠",
         visibility="hidden",
     )

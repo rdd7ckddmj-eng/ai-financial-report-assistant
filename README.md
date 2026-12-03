@@ -183,6 +183,10 @@ Build a web application that can:
 
 ## Product specifications
 
+- [同花顺个股多维诊断提交说明](docs/THS_STOCK_DIAGNOSIS_SUBMISSION.md)
+  describes the runnable candidate-assignment path, evidence boundary, AI
+  role, data sources, limitations, and local demonstration steps.
+
 - [Research Case v1](docs/RESEARCH_CASE_V1_SPEC.md) defines the canonical
   five-answer brief, five specialist research lanes, browser persistence,
   atomic CasePatch updates, readiness gate, and complete workpaper export.
